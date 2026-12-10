@@ -1,4 +1,4 @@
-const cacheName="omvital-caja-v1";
+const cacheName="omvital-caja-v3";
 const home=new URL("index.html",self.registration.scope).href;
 self.addEventListener("install",event=>event.waitUntil((async()=>{
  const cache=await caches.open(cacheName);
