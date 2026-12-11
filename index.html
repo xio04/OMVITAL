@@ -383,35 +383,48 @@ async function printCashReceipt(payment, branch, branchId) {
   }
   let receipt = document.getElementById("cash-receipt");
   receipt.replaceChildren();
-  function line(tag, value) {
-    const element = document.createElement(tag);
-    element.textContent = value;
-    receipt.append(element);
+  const add=(parent,tag,cls,value)=>{
+    const node=document.createElement(tag);
+    node.className=cls;
+    if(value!=null)node.textContent=value;
+    parent.append(node);
+    return node;
+  };
+  const line=(cls,value)=>add(receipt,"div",cls,value);
+  function row(label,value,extra=""){
+    const el=line("pair "+extra);
+    add(el,"span","",label);
+    add(el,"b","",value);
   }
-  line("h1", "OMVITAL");
-  line("div", branch);
-  line("h2", ticketNumber.startsWith("PROVISIONAL")?"NOTA PROVISIONAL":"NOTA DE VENTA");
-  line("small", "N.º " + ticketNumber);
-  line("p", "Fecha: " + payment.date.split("-").reverse().join("/"));
-  const patient = [payment.name, payment.surname].filter(Boolean).join(" ");
-  if (patient) line("p", "Paciente: " + patient);
-  if (payment.dni) line("p", "DNI: " + payment.dni);
-  line("hr", "");
-  line("p", payment.concept);
-  line("p", "Medio de pago: " + payment.method);
-  line("hr", "");
-  const totalCents = Math.round(Number(payment.amount) * 100);
-  const baseCents = Math.round(totalCents * 100 / 118);
-  line("p", "Subtotal sin IGV: " + to(baseCents / 100));
-  line("p", "IGV (18 %): " + to((totalCents - baseCents) / 100));
-  line("h2", "TOTAL DE ESTE PAGO   " + to(totalCents / 100));
+  const logo=line("lockup");
+  logo.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 108"><path fill="none" stroke="black" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M12 5l3 23M51 5v23M11 28h43c-1 20-2 24 6 30l27 18-9 24c-13-5-23-7-29-4-7 4-14 5-26 5C5 102 4 84 10 69c7-16 3-23 1-41Zm75 51c9 6 16 5 22 7-1 14-12 13-29 13"/></svg>`;
+  const brand=add(logo,"div","word","OmVITAL");
+  add(brand,"div","tagline","Fisioterapia y Rehabilitación");
+  const provisional=ticketNumber.startsWith("PROVISIONAL");
+  line("caption",provisional?"NOTA PROVISIONAL":"NOTA DE VENTA");
+  line("serial",provisional?"Ref. "+payment.id.slice(0,12):"N.º "+ticketNumber);
+  row(branch,payment.date.split("-").reverse().join("/"),"date");
+  const patient=[payment.name,payment.surname].filter(Boolean).join(" ");
+  if(patient){line("key","PACIENTE");line("person",patient)}
+  if(payment.dni)line("doc","DNI "+payment.dni);
+  line("key","CONCEPTO");
+  line("service",payment.concept);
+  row("Medio de pago",payment.method,"method");
+  const totalCents=Math.round(Number(payment.amount)*100);
+  const baseCents=Math.round(totalCents*100/118);
+  row("Subtotal sin IGV",to(baseCents/100));
+  row("IGV (18 %)",to((totalCents-baseCents)/100));
+  row("Pago recibido",to(totalCents/100),"total");
   if(payment.planId){
-    line("hr","");
-    line("p","Precio del servicio: "+to(payment.price));
-    line("p","Pagado hasta esta nota: "+to(payment.paid));
-    line("h2","Saldo pendiente "+to(payment.price-payment.paid));
-
+    const due=Math.round(payment.price*100)-Math.round(payment.paid*100);
+    if(due!==0||Math.round(payment.paid*100)!==totalCents){
+      row("Precio del servicio",to(payment.price));
+      row("Pagado a la fecha",to(payment.paid));
+    }
+    row("Saldo pendiente",to(due/100),"balance");
+    if(due===0)line("settled","PAGO COMPLETO");
   }
+  line("thanks",provisional?"Pendiente de confirmación":"Gracias por confiar en OmVITAL");
   window.print();
 }
 
@@ -520,15 +533,27 @@ return n?e?(0,R.jsxs)(`div`,{className:`cash-shell`,children:[(0,R.jsxs)(`header
 #cash-receipt {display:none}
 @media print {
  @page {margin:2mm}
- body {background:white}
- #root {display:none !important}
- #cash-receipt {display:block;max-width:68mm;margin:0 auto;color:black;font:11pt/1.3 Arial,sans-serif;overflow-wrap:anywhere}
- #cash-receipt h1,#cash-receipt div,#cash-receipt h2,#cash-receipt small {text-align:center;display:block;margin:2mm 0}
- #cash-receipt h1 {font-size:18pt}
- #cash-receipt h2 {font-size:12pt}
- #cash-receipt small {font:9pt monospace}
- #cash-receipt p {margin:2mm 0}
- #cash-receipt hr {border:0;border-top:1px dashed black}
+ html,body{margin:0!important;padding:0!important;background:white;color:black;height:auto!important;min-height:0!important}
+ #root{display:none!important}
+ #cash-receipt{display:block;box-sizing:border-box;max-width:68mm;margin:0 auto;padding:2mm 1.5mm;color:#000;font:10pt/1.22 Arial,sans-serif;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;break-inside:avoid}
+ #cash-receipt .lockup{display:flex;justify-content:center;align-items:center;gap:2mm;margin:0 auto 3mm}
+ #cash-receipt svg{width:11mm;height:11mm}
+ #cash-receipt .word{font:bold 18pt/1 Arial;letter-spacing:.2pt}
+ #cash-receipt .tagline{font:7.7pt/1.3 Arial;letter-spacing:0}
+ #cash-receipt .caption{text-align:center;letter-spacing:1pt;font-size:11pt;font-weight:bold;border-top:1.5pt solid;padding-top:2mm}
+ #cash-receipt .serial{font:bold 10pt/1.5 monospace;text-align:center}
+ #cash-receipt .pair{display:flex;justify-content:space-between;align-items:baseline;gap:1mm 2mm;flex-wrap:wrap;margin:1.1mm 0;break-inside:avoid}
+ #cash-receipt .pair b{margin-left:auto;text-align:right;font-weight:500}
+ #cash-receipt .date{border-bottom:1px dashed;padding-bottom:2mm;font-size:9pt}
+ #cash-receipt .key{font:bold 8pt Arial;letter-spacing:1pt;margin:2.4mm 0 .6mm}
+ #cash-receipt .person,#cash-receipt .service{font:bold 10.5pt/1.2 Arial}
+ #cash-receipt .doc{font-size:9pt}
+ #cash-receipt .method{border-bottom:1px dashed;padding:1mm 0 2mm;margin-bottom:2mm}
+ #cash-receipt .total{border-block:1.4pt solid;padding:2mm 0;margin:2mm 0;font:bold 11pt Arial}
+ #cash-receipt .total b{font:bold 14pt Arial}
+ #cash-receipt .balance,#cash-receipt .balance b{font-weight:700}
+ #cash-receipt .settled{width:fit-content;border:1pt solid;padding:1mm 3mm;margin:2.2mm auto;font:bold 8pt Arial;letter-spacing:1pt}
+ #cash-receipt .thanks{border-top:1px dashed;margin-top:2.5mm;padding:2mm 0 1mm;text-align:center;font:9pt Arial}
 }
 .plan-fields{display:grid;gap:12px;margin:14px 0}.dialog select{max-width:100%;min-width:0}.dialog form{margin-top:14px}@media(min-width:641px){.cash-stats{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}.cash-stats strong{font-size:clamp(20px,2vw,28px);overflow-wrap:anywhere}}</style><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMTIgMTA4Ij48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiMxNzRlODciIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNMTIgNWwzIDIzTTUxIDV2MjNNMTEgMjhoNDNjLTEgMjAtMiAyNCA2IDMwbDI3IDE4LTkgMjRjLTEzLTUtMjMtNy0yOS00LTcgNC0xNCA1LTI2IDVDNSAxMDIgNCA4NCAxMCA2OWM3LTE2IDMtMjMgMS00MVptNzUgNTFjOSA2IDE2IDUgMjIgNy0xIDE0LTEyIDEzLTI5IDEzIi8+PC9zdmc+"><style>
 @media screen{
